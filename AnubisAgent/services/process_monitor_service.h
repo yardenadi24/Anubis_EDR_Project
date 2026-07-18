@@ -44,6 +44,7 @@ public:
 private:
 	void PollingThreadProc();
 	bool AnalyzeProcess(const AGENT_PROCESS_EVENT& procEvent);
+	void RaiseProcessBlockedEvent(const std::wstring& procPath, ULONG pid, const std::string& reason);
 	bool LoadRules();
 	bool LoadRulesUnSafe();
 };

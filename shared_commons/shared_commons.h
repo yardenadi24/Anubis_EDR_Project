@@ -53,6 +53,7 @@
 #define IOCTL_POST_FS_VERDICT                       EDR_CTL_CODE_BUFFERED(0x805)
 #define IOCTL_START_FS_MONITORING                   EDR_CTL_CODE_BUFFERED(0x806)
 #define IOCTL_STOP_FS_MONITORING                    EDR_CTL_CODE_BUFFERED(0x807)
+#define IOCTL_ADD_BLOCKED_PATH                      EDR_CTL_CODE_BUFFERED(0x813)
 
 // Network monitor
 #define IOCTL_START_NET_MONITORING                  EDR_CTL_CODE_BUFFERED(0x808)
@@ -126,11 +127,13 @@ typedef struct _AGENT_PROCESS_EVENT {
 typedef struct _AGENT_FS_EVENT {
     ULONG ProcessId;                    // PID of the process performing the operation
     ULONG Operation;                    // FS_OPERATION_* constant
-    WCHAR FilePath[MAX_PATH];           // Full path of the target file
+    WCHAR FilePath[MAX_PATH];           // Full NT path of the target file (\Device\HarddiskVolumeN\...)
     WCHAR NewFilePath[MAX_PATH];        // New path (used for rename operations)
     ULONG FileSize;             // File size in bytes (if available)
     BOOLEAN IsDirectory;                // TRUE if the target is a directory
     BOOLEAN AllowOperation;             // Verdict: TRUE = allow, FALSE = block
+    BOOLEAN NeedsVerdict;               // TRUE = kernel is blocked waiting for a verdict (post one);
+                                        // FALSE = fire-and-forget telemetry, do NOT post a verdict
 } AGENT_FS_EVENT, * PAGENT_FS_EVENT;
 
 typedef struct _AGENT_NET_EVENT {

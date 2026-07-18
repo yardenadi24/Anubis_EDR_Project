@@ -1,6 +1,7 @@
 #include "process_monitor_service.h"
 #include "service_manager.h"
 #include "anti_malware_service.h"
+#include "security_event_service.h"
 #include "commons.h"
 #include "strings_utils.h"
 #include "monitoring_event_service.h"
@@ -337,6 +338,7 @@ bool ProcessMonitorService::AnalyzeProcess(const AGENT_PROCESS_EVENT& procEvent)
         if (_wcsicmp(procName.c_str(), blockedProc.c_str()) == 0) {
             m_logger.Info(m_name, "Process blocked by name rule: " +
                 WideToAnsi(procName, m_name));
+            RaiseProcessBlockedEvent(fullPath, procEvent.ProcessId, "blocklisted name");
             return false; // Block
         }
     }
@@ -346,6 +348,7 @@ bool ProcessMonitorService::AnalyzeProcess(const AGENT_PROCESS_EVENT& procEvent)
         if (fullPath.find(blockedPath) != std::wstring::npos) {
             m_logger.Info(m_name, "Process blocked by path rule: " +
                 WideToAnsi(fullPath, m_name));
+            RaiseProcessBlockedEvent(fullPath, procEvent.ProcessId, "blocklisted path");
             return false; // Block
         }
     }
@@ -418,6 +421,7 @@ bool ProcessMonitorService::AnalyzeProcess(const AGENT_PROCESS_EVENT& procEvent)
                     HeapFree(GetProcessHeap(), 0, context);
                     
                     if (!scanVerdict) {
+                        RaiseProcessBlockedEvent(fullPath, procEvent.ProcessId, "anti-malware scan");
                         return false; // Block based on anti-malware verdict
                     }
                 }
@@ -454,5 +458,36 @@ bool ProcessMonitorService::AnalyzeProcess(const AGENT_PROCESS_EVENT& procEvent)
 
     // Apply default verdict
     return m_defaultVerdict;
+}
+
+void ProcessMonitorService::RaiseProcessBlockedEvent(
+    const std::wstring& procPath, ULONG pid, const std::string& reason)
+{
+    if (m_serviceManager == nullptr) return;
+
+    auto securityEventService = dynamic_cast<SecurityEventService*>(
+        m_serviceManager->GetService("SecurityEvent").get());
+    if (securityEventService == nullptr) return;
+
+    std::string ansiPath = WideToAnsi(procPath, m_name);
+
+    size_t slash = procPath.find_last_of(L"\\/");
+    std::string leaf = WideToAnsi(
+        (slash == std::wstring::npos) ? procPath : procPath.substr(slash + 1), m_name);
+
+    std::map<std::string, std::string> metadata;
+    metadata["process_id"] = std::to_string(pid);
+    metadata["reason"] = reason;
+    metadata["action"] = "BLOCKED";
+
+    securityEventService->CreateEvent(
+        m_name,
+        "PROCESS_BLOCKED",
+        "Blocked process: " + leaf,
+        "Process " + ansiPath + " was blocked (" + reason + ")",
+        ansiPath,
+        SecurityEventSeverity::HIGH,
+        metadata,
+        true);   // process detections alert
 }
 

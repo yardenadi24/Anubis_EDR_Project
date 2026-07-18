@@ -426,6 +426,14 @@ FilesystemMonitorDispatchDeviceControl
 		Status = STATUS_SUCCESS;
 		break;
 	}
+	case IOCTL_ADD_BLOCKED_PATH:
+	{
+		PAGENT_FS_EVENT ev = (PAGENT_FS_EVENT)pIrp->AssociatedIrp.SystemBuffer;
+		if (ev == NULL) { Status = STATUS_INVALID_PARAMETER; break; }
+		AddBlockedPath(ev->FilePath);
+		Status = STATUS_SUCCESS;
+		break;
+	}
 	case IOCTL_GET_FS_EVENT:
 	{
 		DbgInfo("IOCTL_GET_FS_EVENT");
@@ -437,6 +445,7 @@ FilesystemMonitorDispatchDeviceControl
 		}
 
 		BOOLEAN Found = FALSE;
+		PFS_EVENT pEventToFree = NULL;   // log-only events are dropped from the queue here
 
 		PAGENT_FS_EVENT pAgentFsEvent = (PAGENT_FS_EVENT)pIrp->AssociatedIrp.SystemBuffer;
 		if (pAgentFsEvent == NULL)
@@ -477,6 +486,7 @@ FilesystemMonitorDispatchDeviceControl
 				pAgentFsEvent->FileSize = pFsEvent->FileSize;
 				pAgentFsEvent->IsDirectory = pFsEvent->IsDirectory;
 				pAgentFsEvent->AllowOperation = pFsEvent->AllowOperation;
+				pAgentFsEvent->NeedsVerdict = pFsEvent->NeedsVerdict;
 
 				// Copy file path
 				if (pFsEvent->pFilePath != NULL)
@@ -494,7 +504,19 @@ FilesystemMonitorDispatchDeviceControl
 					pAgentFsEvent->NewFilePath[copyLen / sizeof(WCHAR)] = L'\0';
 				}
 
-				pFsEvent->EventState = FS_EVENT_IN_PROGRESS;
+				if (pFsEvent->NeedsVerdict)
+				{
+					// Blocking op: keep it in the queue until the agent posts a verdict.
+					pFsEvent->EventState = FS_EVENT_IN_PROGRESS;
+				}
+				else
+				{
+					// Fire-and-forget telemetry (create/write-close): the agent gets a
+					// copy and never posts a verdict, so drop it from the queue now to
+					// avoid leaking it forever in non-paged pool.
+					RemoveEntryList(&pFsEvent->ListEntry);
+					pEventToFree = pFsEvent;
+				}
 				Found = TRUE;
 				break;
 			}
@@ -503,6 +525,11 @@ FilesystemMonitorDispatchDeviceControl
 		}
 
 		KeReleaseSpinLock(&g_pFsMonitor->g_FsMonLock, oldIrql);
+
+		if (pEventToFree != NULL)
+		{
+			ReleaseFsEvent(pEventToFree);
+		}
 
 		if (Found)
 		{

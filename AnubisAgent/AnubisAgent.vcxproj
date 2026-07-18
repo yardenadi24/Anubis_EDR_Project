@@ -146,6 +146,7 @@
       <ConformanceMode>true</ConformanceMode>
       <AdditionalIncludeDirectories>$(SolutionDir)AnubisAgent\;$(SolutionDir)AnubisAgent\commons\logger\;$(SolutionDir)AnubisAgent\commons\;$(SolutionDir)AnubisAgent\managers\;$(SolutionDir)AnubisAgent\services\;$(SolutionDir)AnubisAgent\utils\;$(SolutionDir)AnubisAgent\modules\;$(SolutionDir)AnubisAgent\third_party\rapidjson\include\;$(SolutionDir)AnubisAgent\third_party\yara\libyara\include;$(SolutionDir)AnubisAgent\third_party\yara\windows\vs2019\libyara\Debug;$(SolutionDir)shared_commons\;$(SolutionDir)AnubisAgent\ui</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp23</LanguageStandard>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -162,6 +163,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
